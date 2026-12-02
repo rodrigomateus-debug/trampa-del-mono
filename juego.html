@@ -226,6 +226,17 @@ body.vuela #lie, body.vuela #lp, body.vuela #sonido, body.vuela #clima-chip, bod
 #b-grande { font-family: var(--font-display); font-size: clamp(44px, 14vw, 76px); line-height: 1.02; padding-block: 4px; text-shadow: 0 3px 0 rgba(12, 43, 28, .55); text-wrap: balance; }
 #b-banda { font-size: 22px; }
 #b-verso { font-style: italic; font-size: 16px; max-width: 30ch; line-height: 1.4; text-wrap: balance; }
+/* el resultado del hoyo con golpes menos: tus golpes, la resta en vivo (−1 🏹) y el score que queda */
+#b-resta { display: flex; align-items: center; gap: 12px; font-family: var(--font-display); }
+#b-resta[hidden] { display: none; }
+#b-resta .n { font-size: 64px; line-height: 1; min-width: 1.1ch; color: var(--cream); text-shadow: 0 3px 0 rgba(12, 43, 28, .55); font-variant-numeric: tabular-nums; }
+#b-resta .n.baja { animation: b-baja .5s cubic-bezier(.2, 1.6, .4, 1); color: var(--gold); }
+#b-resta .menos { padding: 6px 12px 4px; border: var(--game-stroke) solid var(--game-ink); border-radius: 14px; background: var(--gold); color: var(--game-ink); font-size: 26px; box-shadow: var(--game-shadow-md); transform: rotate(-4deg); }
+#b-resta .menos.va { animation: b-va .55s cubic-bezier(.5, 0, .9, .4) forwards; }
+#b-resta .menos small { display: block; font-size: 12px; letter-spacing: .05em; }
+@keyframes b-baja { 0% { transform: scale(1); } 40% { transform: scale(1.5) rotate(-6deg); } 100% { transform: scale(1); } }
+@keyframes b-va { 0% { transform: rotate(-4deg); } 30% { transform: translateX(8px) rotate(4deg) scale(1.1); } 100% { transform: translateX(-70px) scale(.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #b-resta .n.baja, #b-resta .menos.va, #g-menos.nuevo { animation: none; } }
 
 /* ⛳ Sábado 9 AM: la lista del grupo (un mensaje de WhatsApp de sticker) y, con un Dicky, la foto del Sabadiki */
 #sabado { position: fixed; inset: 0; z-index: 66; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 16px; background: radial-gradient(closest-side, rgba(12, 43, 28, .82), rgba(12, 43, 28, .35)); animation: sb-fondo .25s ease-out both; }
@@ -633,6 +644,10 @@ tr.total td { font-size: 26px; border-top: 2px solid var(--green-900); }
 #golpes.resta b { animation: g-suma .5s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes g-resta { 0%, 55% { background: var(--gold); } 100% { background: var(--cream); } }
 #g-mas.menos b { background: var(--gold); color: var(--game-ink); }
+/* los golpes menos del hoyo (la flecha, la Mugre), anotados: se restan al final del hoyo */
+#g-menos { position: absolute; top: -12px; right: -14px; padding: 3px 7px 2px; border: 2.5px solid var(--game-ink); border-radius: 999px; background: var(--gold); color: var(--game-ink); font: 15px/1 var(--font-display); box-shadow: 2px 2px 0 var(--game-ink); transform: rotate(8deg); }
+#g-menos.nuevo { animation: g-menos .6s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes g-menos { 0% { transform: rotate(8deg) scale(.2); } 60% { transform: rotate(-4deg) scale(1.35); } 100% { transform: rotate(8deg) scale(1); } }
 #g-mas.ve { animation: g-mas 2.6s cubic-bezier(.2, 1.4, .4, 1) forwards; }
 @keyframes g-mas { 0% { opacity: 0; transform: translate(-30px, -50%) scale(.4); } 12% { opacity: 1; transform: translate(0, -50%) scale(1.1); } 20% { transform: translate(0, -50%) scale(1); } 82% { opacity: 1; transform: translate(0, -50%); } 100% { opacity: 0; transform: translate(0, -110%); } }
 #h-golpe { visibility: hidden; } /* el golpe ahora se ve grande en #golpes */
@@ -2515,7 +2530,7 @@ body.apuntando #mago-golpes button { pointer-events: none; }
     <div class="izq">
       <span class="chip" id="lie">TEE</span>
       <button id="sonido" type="button" aria-label="Sonido"><svg class="gi" viewBox="0 0 32 32" aria-hidden="true"><g><path d="M5 12.5h4.5L16 7v18l-6.5-5.5H5z" style="fill:var(--gi-f)"/><path d="M20 12a5.5 5.5 0 0 1 0 8M23.5 8.5a10 10 0 0 1 0 15"/></g></svg></button>
-      <div id="golpes" aria-live="polite"><small>GOLPES</small><b id="g-num">0</b><span id="g-par">PAR 4</span><div id="g-mas" aria-hidden="true"></div></div>
+      <div id="golpes" aria-live="polite"><small>GOLPES</small><b id="g-num">0</b><span id="g-par">PAR 4</span><div id="g-mas" aria-hidden="true"></div><em id="g-menos" hidden></em></div>
       <div id="pronostico" hidden aria-live="polite"><small>SE VIENE</small><span class="pr-ico"></span><b></b><i></i></div>
       <div id="furia" hidden aria-live="polite"><small>FURIA</small><div class="fu-barra"><i></i><i></i></div><img class="fu-cara" src="jugadores/mike-queboni-cara.webp" alt="" aria-hidden="true" draggable="false"></div>
     </div>
@@ -2713,6 +2728,7 @@ body.apuntando #mago-golpes button { pointer-events: none; }
   <div class="caja">
     <span class="kicker" id="b-kicker"></span>
     <span id="b-grande"></span>
+    <div id="b-resta" hidden></div>
     <span class="band" id="b-banda"></span>
     <span id="b-verso"></span>
   </div>
@@ -3963,9 +3979,8 @@ function pinchazo(t, e) {
   }
   impactos.push({ p: [...t.pos], alt: t.alt, de: e.pos ? [...e.pos] : null, t0: ahora, giro: Math.random() * 6.3 })
   marcarTiro('🐒 ¡PINCHADO!', t.pos, 'oro')
-  motivoResta = '🏹 MONO PINCHADO'
-  contarGolpes()
-  relatar({ lg: '🏹 ¡Pinchó un mono! Un golpe menos', verso: 'Se lo lleva la flecha hasta donde caiga' })
+  golpeMenos('🏹 MONO PINCHADO')
+  relatar({ lg: '🏹 ¡Pinchó un mono! Un golpe menos', verso: 'Se resta al final del hoyo. La flecha se lo lleva hasta donde caiga' })
 }
 /** Lo que pasó en el tiro desde el último cuadro (pique, palo, labio, robo al vuelo) suena una vez. */
 function sonarEventos(t) {
@@ -4826,7 +4841,7 @@ function agarrarMono(px, py) {
   if (res.premio) {
     relatar({ lg: M.elegir(rng, ['¡LURRRRPIN! Cinco monos en la bolsa', 'Se los llevó a todos. Un golpe menos', 'La Mugre pagó el tercer tiempo con monos']), verso: `🐒 ${res.n} monos: un golpe menos en este hoyo` })
     marcarTiro('🐒 −1 GOLPE', ronda.pelota)
-    motivoResta = '🐒 CINCO MONOS' // (el contador baja al toque: ver contarGolpes, en el hud de abajo)
+    golpeMenos('🐒 CINCO MONOS') // (se resta al final del hoyo: ver cerrar)
   } else relatar({ lg: M.elegir(rng, ['¡Te lo llevaste!', 'Uno menos que roba', 'A la bolsa, mono']), verso: `🐒 ${res.n} de ${M.LLEVAR.premio}: con ${M.LLEVAR.premio}, un golpe menos` })
   hud()
   return true
@@ -5612,15 +5627,64 @@ function cerrar(frase) {
   S.resultado(nombre)
   const linea = frase ?? M.fraseResultado(rng, nombre, ronda.jugador)
   const { vsPar } = M.totales(ronda.tarjeta)
-  banda({ kicker: `Hoyo ${fila.n} · ${fila.golpes} golpes`, grande: nombre, banda: `VAS ${M.formatoPar(vsPar)}`, verso: linea }, 2600, () => {
+  pintarMenos() // (la etiqueta del contador se va: los golpes menos se restan acá)
+  const luego = () => {
     if (ronda.terminada) tarjetaFinal()
     else introHoyo() // Marcos: el carrito ya lo espera en el próximo tee (M.cerrarHoyo)
-  })
+  }
+  if (fila.tiros == null || fila.tiros === fila.golpes) {
+    // (tenía golpes menos y no se restaron: con dos golpes no baja a 1, que es solo el hoyo en uno)
+    const nota = fila.tiros != null ? `${fila.pinchados ? '🏹' : '🐒'} El golpe menos no baja de 2: el 1 es solo el hoyo en uno` : linea
+    banda({ kicker: `Hoyo ${fila.n} · ${fila.golpes} golpes`, grande: nombre, banda: `VAS ${M.formatoPar(vsPar)}`, verso: nota }, 2600, luego)
+    return
+  }
+  restaEnBanda(fila, nombre, linea, vsPar, luego)
+}
+/**
+ * El resultado del hoyo con golpes menos (la flecha, la Mugre; 2026-12-02, pedido de Rorro): se ve primero lo que
+ * pegaste (los golpes de verdad y cómo te daba), después cada golpe menos se resta en vivo (la chapa dorada se va y el
+ * número baja) y queda el score del hoyo. Tocando la banda se pasa, como siempre.
+ */
+function restaEnBanda(fila, nombre, linea, vsPar, luego) {
+  const motivos = [...Array(fila.pinchados ?? 0).fill(['🏹', 'MONO PINCHADO']), ...Array(fila.mugre ?? 0).fill(['🐒', 'CINCO MONOS'])]
+  const vsAntes = vsPar + (fila.tiros - fila.golpes)
+  banda({ kicker: `Hoyo ${fila.n} · pegaste ${fila.tiros}`, grande: M.nombreResultado(fila.tiros, fila.par, false), banda: `VAS ${M.formatoPar(vsAntes)}`, verso: '' }, 2600 + 750 * (fila.tiros - fila.golpes) + 500, luego)
+  const caja = $('#b-resta'), cerrada = bandaLuego
+  caja.hidden = false
+  caja.innerHTML = `<b class="n">${fila.tiros}</b>${motivos.slice(0, fila.tiros - fila.golpes).map(([e, t]) => `<span class="menos">−1 ${e}<small>${t}</small></span>`).join('')}`
+  // (con más golpes menos que los que se pueden restar, el hoyo queda en 2 —o 1, el hoyo en uno—: se restan los que entran)
+  let n = fila.tiros
+  const chapas = [...caja.querySelectorAll('.menos')]
+  const paso = (i) => {
+    if (bandaLuego !== cerrada) return // (la tocaron: ya pasó)
+    if (i >= chapas.length) {
+      $('#b-kicker').textContent = `Hoyo ${fila.n} · ${fila.golpes} golpes`
+      $('#b-grande').textContent = nombre
+      $('#b-banda').textContent = `VAS ${M.formatoPar(vsPar)}`
+      $('#b-verso').textContent = linea
+      if (fila.golpes !== fila.tiros) S.perfecto()
+      return
+    }
+    chapas[i].classList.add('va')
+    setTimeout(() => {
+      if (bandaLuego !== cerrada) return
+      n -= 1
+      const num = caja.querySelector('.n')
+      num.textContent = n
+      num.classList.remove('baja'); void num.offsetWidth; num.classList.add('baja')
+      $('#b-grande').textContent = M.nombreResultado(n, fila.par, false)
+      $('#b-banda').textContent = `VAS ${M.formatoPar(vsAntes - (fila.tiros - n))}`
+      tic()
+      setTimeout(() => paso(i + 1), 420)
+    }, reducido() ? 0 : 330)
+  }
+  setTimeout(() => paso(0), 900)
 }
 
 // ── banda central ──
 let bandaLuego = null, bandaTimer = 0
 function banda({ kicker, grande, banda: b, verso }, ms, luego) {
+  $('#b-resta').hidden = true
   $('#b-kicker').textContent = kicker
   $('#b-grande').textContent = grande
   $('#b-banda').textContent = b
@@ -6438,9 +6502,29 @@ function revolearPalo() {
 // ── los golpes del hoyo, grandes: suben con cada tiro; las multas (+1) se muestran con el motivo ──
 let golpesVistos = null // { r, idx, n }: lo que muestra el contador (de qué ronda y qué hoyo)
 let motivoGolpe = null // por qué es el próximo +1 que no es un tiro (lo pone quien suma la multa)
-let motivoResta = null // 🏹 por qué baja (lo pone el pinchazo de la flecha)
+/** Los golpes menos del hoyo (la flecha, la Mugre) que esperan al final del hoyo: la etiqueta dorada del contador. */
+let menosVistos = 0
+function pintarMenos() {
+  const m = ronda && !ronda.terminada ? M.menosDelHoyo(ronda) : 0, el = $('#g-menos')
+  el.hidden = !m
+  if (m === menosVistos) return
+  el.textContent = `−${m}`
+  el.title = `${m === 1 ? 'Un golpe menos' : `${m} golpes menos`}: se resta al final del hoyo`
+  if (m > menosVistos) { el.classList.remove('nuevo'); void el.offsetWidth; el.classList.add('nuevo') }
+  menosVistos = m
+}
+/**
+ * Ganó un golpe menos (la flecha pinchó un mono, la Mugre juntó cinco): el contador no baja (se resta al final del hoyo,
+ * con la cuenta en la banda del resultado), pero se ve: el cartelito dorado y la etiqueta −N.
+ */
+function golpeMenos(motivo) {
+  mostrarMas('−1', `${motivo} · AL FINAL`, false, true)
+  const caja = $('#golpes')
+  caja.classList.remove('suma', 'multa', 'resta'); void caja.offsetWidth; caja.classList.add('resta')
+}
 function contarGolpes() {
   const n = M.golpesALaVista(ronda, tiro), idx = ronda.idx
+  pintarMenos()
   $('#g-par').textContent = `PAR ${M.hoyoActual(ronda).par}`
   if (!golpesVistos || golpesVistos.r !== ronda || golpesVistos.idx !== idx) {
     golpesVistos = { r: ronda, idx, n }
@@ -6457,7 +6541,6 @@ function contarGolpes() {
   motivoGolpe = null
   caja.classList.remove('suma', 'multa')
   void caja.offsetWidth
-  if (n < antes && motivoResta) { const m = motivoResta; motivoResta = null; caja.classList.add('resta'); mostrarMas(`−${antes - n}`, m, false, true); return } // 🏹
   if (n < antes) { mostrarMas('RESET', '🥷 DE NUEVO A 0', true); caja.classList.add('multa'); return } // el reset del Ninja
   if (!motivo) { caja.classList.add('suma'); return } // un tiro
   caja.classList.add('multa')
@@ -10583,7 +10666,7 @@ if (PARAMS.get('probar') === 'match') activarPrueba({ uid: 'prueba:yo', alias: d
     setTimeout(() => {
       empezar(j)
       if (ronda && desde?.length === 2 && desde.every(Number.isFinite)) { ronda.pelota = [...desde]; ronda.desde = [...desde]; ronda.lie = ronda.lieDesde = M.terreno(campo, desde).tipo }
-      window.__juego = { ronda: () => ronda, tiro: () => tiro, pantalla: (p) => w2s(p) } // (para las pruebas: la ronda, el tiro de ahora y dónde se ve un punto)
+      window.__juego = { ronda: () => ronda, tiro: () => tiro, pantalla: (p) => w2s(p), cerrar: () => { estado = 'apuntar'; cerrar() }, hud: () => hud() } // (para las pruebas: la ronda, el tiro de ahora, dónde se ve un punto, cerrar el hoyo y pintar el hud)
       // y ?mono=x,y: un mono del hoyo queda ahí, quieto (para apuntarle con la flecha)
       const mono = PARAMS.get('mono')?.split(',').map(Number)
       const s = ronda && mono?.length === 2 && mono.every(Number.isFinite) && ronda.monos.find((x) => x.hoyo === M.hoyoActual(ronda).n)

@@ -1570,7 +1570,7 @@ export function calmarMonos(monos) {
 }
 
 /** El tiro de salida de cada hoyo: ahí los monos no salen a cazar (te dejan pegar tranquilo desde el tee). */
-export const esSalida = (r) => r.golpes + totalMenos(r.menosHoyo) === 0 && r.lie === 'tee' // (sin contar los golpes menos del hoyo: la Mugre puede ganar uno antes de salir)
+export const esSalida = (r) => r.golpes === 0 && r.lie === 'tee' // (los golpes menos del hoyo no tocan `r.golpes`: se restan al final, ver cerrarHoyo)
 /**
  * ¿Pega desde el tee del hoyo que se juega? (la bomba de Miguelón, el drive de Liberty, "drive" en el relato).
  * La pelota que quedó en el tee de OTRO hoyo se juega como cualquier otra, no como salida.
@@ -1630,8 +1630,8 @@ export function tirarPancho(r) {
  * 🐒 La Mugre se los lleva (2026-10-12, pedido de Rorro): mientras comen el pancho (ya en su lugar de la ronda), a los
  * monos los podés agarrar tocándolos y te los llevás: no vuelven en lo que queda del hoyo (en el que sigue salen otra vez
  * de sus pinos: son 6 en toda la cancha). Cada `premio` que te llevás en la vuelta (la cuenta, en `r.llevados`), un golpe
- * menos en el hoyo en que juntaste el último, al toque (2026-10-21; antes iba al total: `tarjeta.monos`): baja `r.golpes`,
- * como la flecha del Sueco (`golpesMenos`).
+ * menos en el hoyo en que juntaste el último (2026-10-21; antes iba al total: `tarjeta.monos`), que se resta al final del
+ * hoyo, como la flecha del Sueco (`golpesMenos`).
  */
 export const LLEVAR = { premio: 5 }
 export const sePuedeLlevar = (s) => !!s?.pancho && (s.modo === 'caza' || s.modo === 'come') && dist(s.pos, s.pancho) < 0.05
@@ -1648,12 +1648,13 @@ export function llevarMono(r, s) {
 }
 /**
  * Los golpes menos que se ganan en el hoyo (el quinto mono de la Mugre, `mugre`; cada mono que pinchó la flecha del
- * Sueco, `pinchados`): bajan `r.golpes` ahí mismo (en el medio del hoyo pueden quedar en 0 o menos: el hoyo cierra en 1
- * o más, ver cerrarHoyo) y quedan anotados en el hoyo (`r.menosHoyo` → la fila de la tarjeta), para que diga por qué y
- * para que el reset del Ninja no los borre.
+ * Sueco, `pinchados`). **Se restan al final del hoyo** (`cerrarHoyo`; 2026-12-02, pedido de Rorro): mientras se juega,
+ * `r.golpes` son los golpes de verdad (el contador nunca queda en 0 o abajo) y estos quedan anotados en el hoyo
+ * (`r.menosHoyo` → la fila de la tarjeta, para que diga por qué; el reset del Ninja los borra). Antes bajaban
+ * `r.golpes` ahí mismo.
  */
+export const menosDelHoyo = (r) => totalMenos(r?.menosHoyo)
 function golpesMenos(r, de, n) {
-  r.golpes -= n
   r.menosHoyo = { ...r.menosHoyo, [de]: (r.menosHoyo?.[de] ?? 0) + n }
 }
 const totalMenos = (m) => (m?.mugre ?? 0) + (m?.pinchados ?? 0)
@@ -2042,8 +2043,8 @@ function robo(tiro) {
  * (`volando`, a la altura de la flecha) hasta donde pica; ahí queda, mareado. No juega más en el hoyo (como el que se llevó
  * la Mugre: en el que sigue vuelve a sus pinos). La flecha va chata y atraviesa todo: pincha a cualquiera a menos de
  * `FLECHA.pincha` yardas del tramo que recorrió en el paso (de `antes` a donde está), a la altura que vaya, también al que
- * espera entre los pinos. Cada uno, un golpe menos en el hoyo: se ve en el contador al pincharlo (`golpesALaVista`) y
- * se descuenta de `r.golpes` cuando la pelota queda quieta (`resolverReposo`).
+ * espera entre los pinos. Cada uno, un golpe menos en el hoyo: se anota cuando la pelota queda quieta (`resolverReposo`)
+ * y se resta al final del hoyo (`cerrarHoyo`).
  */
 function pincharMonos(tiro, antes) {
   const vuela = tiro.fase === 'vuelo'
@@ -2068,10 +2069,11 @@ function distSegmento(p, a, b) {
   return dist(p, [a[0] + dx * u, a[1] + dy * u])
 }
 /**
- * 🏹 Los golpes del hoyo como se ven: con la flecha todavía en el aire, ya sin los monos que pinchó (al quedar quieta se
- * descuentan de `r.golpes`). Va 2, pega el tercero y pincha uno: 3 y, al toque, 2.
+ * Los golpes del hoyo como se ven mientras se juega: los de verdad (los golpes menos de la flecha y de la Mugre se restan
+ * al final del hoyo; hasta el 2/12/2026 se restaban al toque y el contador podía quedar en −1). Queda la función (con
+ * `tiro`, que ya no usa) porque la llama la página en varios lugares.
  */
-export const golpesALaVista = (r, tiro) => r.golpes - ((tiro?.pinchados ?? 0) - (tiro?.descontados ?? 0))
+export const golpesALaVista = (r) => r.golpes
 
 /** Un paso de física. Muta `tiro`; devuelve la fase ('vuelo' | 'rodando' | 'quieta'). */
 export function avanzar(campo, tiro, dt, pin) {
@@ -2844,8 +2846,8 @@ export function dropMono(campo, p, pin) {
  */
 export function resolverReposo(campo, r, tiro, rng) {
   const res = resolver(campo, r, tiro, rng)
-  // 🏹 cada mono que pinchó la flecha del Sueco, un golpe menos en este hoyo, ahí mismo (el contador ya lo mostró al
-  // pincharlo; la cuenta de la vuelta, en `r.pinchados`). El hoyo nunca baja de 1 (ver cerrarHoyo)
+  // 🏹 cada mono que pinchó la flecha del Sueco, un golpe menos en este hoyo: se anota ahora y se resta al final del hoyo
+  // (la cuenta de la vuelta, en `r.pinchados`). Ver cerrarHoyo
   if (tiro.pinchados && !tiro.descontados) { r.pinchados = (r.pinchados ?? 0) + tiro.pinchados; golpesMenos(r, 'pinchados', tiro.pinchados); tiro.descontados = tiro.pinchados }
   // LG: si fue un mal tiro, el próximo sale sin error
   // (si LG pegó prestado —atendió la Dickyllamada—, su calma no queda para el que juega; ofendido —la interna—, sin calma)
@@ -2969,13 +2971,18 @@ export const necesitaLP = (r) => r.golpes >= MAX_GOLPES
 /**
  * El Ninja: su LP no levanta, resetea el hoyo (uno por vuelta). Vuelve al tee del hoyo que se juega con cero golpes,
  * sin multa (y los monos que venían, a su recorrido). Solo si ya pegó algo en este hoyo: desde el tee no tiene sentido.
+ * El hoyo arranca de nuevo de verdad: los golpes menos que había ganado en él (la flecha del Sueco, el quinto mono de la
+ * Mugre) también se borran: arranca en 0, no en −1 (2026-12-02, pedido de Rorro; antes se los guardaba).
  */
 export const puedeResetNinja = (r) => habilidadDe(r.jugador)?.id === 'tradicion' && !r.resetNinja && ((r.tirosHoyo ?? 0) > 0 || r.golpes > 0) && !r.terminada
 export function resetNinja(r) {
   const h = hoyoActual(r)
   calmarMonos(r.monos)
   r.resetNinja = h.n
-  r.golpes = 0 - totalMenos(r.menosHoyo) // (los golpes menos que ya ganó en el hoyo, la Mugre o la flecha, no se pierden)
+  // (la cuenta de la vuelta de los monos que pinchó la flecha, sin los de este hoyo: se borraron con él)
+  if (r.menosHoyo?.pinchados) r.pinchados = Math.max(0, (r.pinchados ?? 0) - r.menosHoyo.pinchados)
+  r.menosHoyo = null
+  r.golpes = 0
   r.tirosHoyo = 0
   r.pelota = [...teeDe(r, h)]
   r.desde = [...r.pelota]
@@ -2995,14 +3002,22 @@ export function levantar(r) {
   return r.lp
 }
 
+/** Los golpes del hoyo con los golpes menos restados: nunca 0 ni menos, y 1 solo si fue de un tiro (el hoyo en uno). */
+export const menosAlFinal = (tiros, menos) => (tiros <= 1 ? Math.max(1, tiros) : Math.max(2, tiros - menos))
 /** Anota el hoyo embocado en la tarjeta y prepara el siguiente. */
 export function cerrarHoyo(r, rng) {
   const h = hoyoActual(r)
   calmarMonos(r.monos)
+  // Los golpes menos del hoyo (la flecha, la Mugre) se restan acá, al final (`menosAlFinal`). Un 1 es solo el hoyo en
+  // uno de verdad, de un tiro desde el tee (2026-12-02, pedido de Rorro: con dos golpes y la flecha daba 1 y la base lo
+  // pagaba como hoyo en uno, también el pozo de MODO PRO): con más de un golpe, los golpes menos bajan hasta 2 como mucho.
   // Demetrio no hace más que par (ni con una multa). Con su carta: en el Draft, si la mete él, cuentan todos los golpes.
-  // Nunca menos de 1 (los golpes menos del hoyo, la Mugre o la flecha, ya bajaron `r.golpes`: podría quedar en 0 o menos)
-  const fila = { n: h.n, par: h.par, golpes: Math.max(1, habilidadDe(cartaDe(r))?.id === 'retro' ? Math.min(r.golpes, h.par) : r.golpes), lp: false }
-  // los golpes menos que se ganó en este hoyo (ya están en `golpes`): para que la tarjeta diga por qué
+  const tiros = r.golpes, menos = totalMenos(r.menosHoyo)
+  const golpes = menosAlFinal(tiros, menos)
+  const fila = { n: h.n, par: h.par, golpes: habilidadDe(cartaDe(r))?.id === 'retro' ? Math.min(golpes, h.par) : golpes, lp: false }
+  // los golpes menos que se ganó en este hoyo (ya restados en `golpes`): para que la tarjeta diga por qué, y los golpes de
+  // verdad (`tiros`), para que la página muestre la resta
+  if (menos) fila.tiros = tiros
   if (r.menosHoyo?.mugre) fila.mugre = r.menosHoyo.mugre
   if (r.menosHoyo?.pinchados) fila.pinchados = r.menosHoyo.pinchados
   r.menosHoyo = null

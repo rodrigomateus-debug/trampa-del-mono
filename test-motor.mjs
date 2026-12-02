@@ -1544,11 +1544,20 @@ ok('El Ninja: reset del hoyo (uno por vuelta): al tee con cero golpes, sin multa
   assert.ok(M.puedeResetNinja(r))
   assert.equal(M.resetNinja(r), 15)
   assert.equal(r.golpes, 0)
-  // los golpes menos que ganó en el hoyo (en la Ruleta, la flecha del Sueco o la Mugre) no los borra el reset
-  const g = { ...M.nuevaRonda({ apodo: 'El Ninja (Đ)', emoji: '🥷' }, fijo(0.5)), monos: [], golpes: 1, tirosHoyo: 2, menosHoyo: { pinchados: 1 } }
+  // los golpes menos que ganó en el hoyo (en la Ruleta, la flecha del Sueco o la Mugre) se borran con el hoyo: arranca
+  // en 0, no en −1 (2026-12-02; antes se los guardaba)
+  const g = { ...M.nuevaRonda({ apodo: 'El Ninja (Đ)', emoji: '🥷' }, fijo(0.5)), monos: [], golpes: 1, tirosHoyo: 2, pinchados: 1, menosHoyo: { pinchados: 1 } }
   assert.ok(M.puedeResetNinja(g)) // (pegó: aunque el contador diga 1… o 0)
   M.resetNinja(g)
-  assert.equal(g.golpes, -1)
+  assert.equal(g.golpes, 0)
+  assert.equal(g.menosHoyo, null)
+  assert.equal(g.pinchados, 0)
+  assert.ok(M.esSalida(g)) // (y es la salida: los monos no salen a cazar)
+  // y al cerrar ese hoyo, la tarjeta no anota golpes menos
+  const m = { ...M.nuevaRonda({ apodo: 'El Ninja (Đ)', emoji: '🥷' }, fijo(0.5)), monos: [], golpes: 2, tirosHoyo: 3, menosHoyo: { mugre: 1 } }
+  M.resetNinja(m)
+  assert.equal(m.golpes, 0)
+  assert.equal(m.menosHoyo, null)
   assert.equal(r.lie, 'tee')
   assert.deepEqual(r.pelota, M.teeDe(r))
   assert.ok(!r.terminada)
@@ -1597,29 +1606,39 @@ ok('🐒 la Mugre se los lleva: comiendo el pancho los agarrás y cada 5, un gol
   assert.deepEqual(a.pos, donde)
   assert.equal(M.despertarMonos([a], a.pos, 999), 0)
   assert.equal(M.llevarMono(r, a), null)
-  // cada 5, un golpe menos en el hoyo en que juntó el quinto, al toque: va 2 y, con el quinto, 1
+  // cada 5, un golpe menos en el hoyo en que juntó el quinto, que se resta al final del hoyo: va 2 y, con el quinto,
+  // sigue en 2 (anotado en el hoyo)
   r.golpes = 2
   const otro = () => ({ modo: 'come', pos: [0, 0], pancho: [0, 0] })
   for (let i = 0; i < 3; i++) assert.equal(M.llevarMono(r, otro()).premio, false)
   assert.equal(r.golpes, 2)
   assert.deepEqual(M.llevarMono(r, otro()), { n: 5, premio: true })
-  assert.equal(r.golpes, 1)
-  assert.equal(M.golpesALaVista(r, null), 1)
+  assert.equal(r.golpes, 2)
+  assert.equal(M.golpesALaVista(r, null), 2)
+  assert.equal(M.menosDelHoyo(r), 1)
   assert.equal(r.tarjeta.monos, undefined) // (ya no va aparte al total)
-  // pega dos más y la mete (4 pegados): 3 en la tarjeta, con el 🐒 anotado; el total y el fourball cuentan eso
+  // pega dos más y la mete (4 pegados): 3 en la tarjeta, con el 🐒 anotado y los 4 de verdad; el total y el fourball
+  // cuentan eso
   r.golpes += 2
   M.cerrarHoyo(r, fijo(0.5))
-  assert.deepEqual([r.tarjeta[0].golpes, r.tarjeta[0].mugre], [3, 1])
+  assert.deepEqual([r.tarjeta[0].golpes, r.tarjeta[0].mugre, r.tarjeta[0].tiros], [3, 1, 4])
   assert.equal(r.menosHoyo, null)
   r.tarjeta.push({ n: 16, par: 4, golpes: 4, lp: false }, { n: 17, par: 3, golpes: 3, lp: false })
   assert.deepEqual(M.totales(r.tarjeta), { golpes: 10, par: 11, vsPar: -1, lp: false })
   assert.deepEqual(M.hoyosDeTarjeta(r.tarjeta), [3, 4, 3])
-  // con el quinto en el tee, antes de salir: el contador queda en −1 y la salida sigue siendo la salida
+  // con el quinto en el tee, antes de salir: el contador sigue en 0 (el golpe menos, anotado) y la salida es la salida
   const r3 = M.nuevaRonda({ apodo: 'Mugre', emoji: '💩' }, fijo(0.5))
   r3.llevados = 4
   M.llevarMono(r3, otro())
-  assert.equal(r3.golpes, -1)
+  assert.equal(r3.golpes, 0)
+  assert.equal(M.menosDelHoyo(r3), 1)
   assert.ok(M.esSalida(r3))
+  // y si la mete de un tiro desde el tee, es hoyo en uno (1, no 0); con dos golpes y el golpe menos, 2 (no 1: un 1 es solo
+  // el hoyo en uno de verdad)
+  r3.golpes = 1
+  M.cerrarHoyo(r3, fijo(0.5))
+  assert.deepEqual([r3.tarjeta[0].golpes, r3.tarjeta[0].tiros], [1, 1])
+  assert.deepEqual([[1, 0], [1, 1], [1, 2], [2, 1], [3, 1], [3, 2], [5, 2], [4, 0]].map(([t, m]) => M.menosAlFinal(t, m)), [1, 1, 1, 2, 2, 2, 3, 4])
   // en el hoyo que sigue, el que te llevaste vuelve a sus pinos
   const r2 = M.nuevaRonda({ apodo: 'Mugre', emoji: '💩' }, fijo(0.5))
   const s2 = r2.monos[0]
@@ -2055,26 +2074,26 @@ ok('🏹 La flecha del Sueco pincha al mono que se cruza, se lo lleva hasta dond
   assert.ok(M.dist(s.pos, pico) < 1.5, `quedó a ${M.dist(s.pos, pico).toFixed(2)} yd de donde picó`)
   assert.ok(M.dist(s.pos, enLinea) > 20) // viajó con la flecha
   assert.ok(M.monoFuera(s) && !M.monoActivo(s))
-  // un golpe menos en el hoyo, al toque: va 2, pega el tercero y pincha uno → 3 y, apenas lo pincha, 2 (el contador lo
-  // muestra con la flecha en el aire; al quedar quieta se descuenta de `r.golpes`, una sola vez)
+  // un golpe menos en el hoyo, que se resta al final: va 2, pega el tercero y pincha uno → el contador sigue en 3 (los
+  // golpes de verdad) y el golpe menos queda anotado en el hoyo cuando la pelota queda quieta, una sola vez
   r.golpes = 3
-  assert.equal(M.golpesALaVista(r, t), 2)
-  assert.equal(M.golpesALaVista(r, null), 3)
+  assert.equal(M.golpesALaVista(r, t), 3)
   const res = M.resolverReposo(quieto, r, t, fijo(0.5))
   const multa = res.tipo === 'afuera' ? 1 : 0 // (en esta cancha de prueba, la flecha termina afuera: +1)
-  assert.equal(r.golpes, 2 + multa)
-  assert.equal(M.golpesALaVista(r, t), 2 + multa)
+  assert.equal(r.golpes, 3 + multa)
+  assert.equal(M.golpesALaVista(r, t), 3 + multa)
   assert.equal(r.pinchados, 1)
-  assert.deepEqual(r.menosHoyo, { pinchados: 1 }) // ya está en los golpes del hoyo (el fourball cuenta `golpes`); anotado para la tarjeta
+  assert.deepEqual(r.menosHoyo, { pinchados: 1 }) // anotado en el hoyo: se resta en cerrarHoyo
   assert.equal(r.tarjeta.flecha, undefined)
-  // ya descontado, no lo descuenta otra vez
+  // ya anotado, no lo anota otra vez
   const q2 = { ...M.nuevaRonda(sueco, fijo(0.5)), golpes: 2 }
   M.resolverReposo(quieto, q2, { ...t, embocada: true, eventos: [], pinchados: 1, descontados: 1 }, fijo(0.5))
   assert.equal(q2.golpes, 2)
+  assert.equal(M.menosDelHoyo(q2), 0)
   // cierra el hoyo con el putt: 3 golpes en la tarjeta (4 pegados, uno menos por el mono), con el 🏹 anotado
-  r.golpes = 3
+  r.golpes = 4
   M.cerrarHoyo(r, fijo(0.5))
-  assert.deepEqual([r.tarjeta[0].golpes, r.tarjeta[0].pinchados], [3, 1])
+  assert.deepEqual([r.tarjeta[0].golpes, r.tarjeta[0].pinchados, r.tarjeta[0].tiros], [3, 1, 4])
   assert.equal(M.hoyosDeTarjeta(r.tarjeta)[0], 3)
   const toda = [r.tarjeta[0], { n: 16, par: 4, golpes: 4 }, { n: 17, par: 3, golpes: 3 }]
   assert.match(M.textoCompartir({ ...r, tarjeta: toda, ms: 90000 }, true), /3 · 4 · 3 · 🏹 1 mono pinchado/)
@@ -2082,7 +2101,8 @@ ok('🏹 La flecha del Sueco pincha al mono que se cruza, se lo lleva hasta dond
   // nunca menos de 1 en el hoyo: con el primer tiro pinchó dos y la metió
   const q = { ...M.nuevaRonda(sueco, fijo(0.5)), golpes: 1 }
   M.resolverReposo(quieto, q, { ...t, pinchados: 2, descontados: 0, embocada: true, eventos: [] }, fijo(0.5))
-  assert.equal(q.golpes, -1) // (en el medio del hoyo puede quedar en 0 o menos)
+  assert.equal(q.golpes, 1) // (el contador nunca baja: los golpes menos se restan al final)
+  assert.equal(M.menosDelHoyo(q), 2)
   M.cerrarHoyo(q, fijo(0.5))
   assert.equal(q.tarjeta[0].golpes, 1)
   r.tarjeta = []; r.idx = 0
