@@ -925,3 +925,8 @@ filtra acá), así que el juego se puede publicar antes que la app. Suelto, lo m
 - El reset del Ninja, como ya estaba en el punto anterior, borra los golpes menos del hoyo (arranca en 0).
 - Para probar en `dev/` o local: `window.__juego.cerrar()` cierra el hoyo como si se hubiera embocado y `__juego.hud()` repinta.
 - Probado: `test-motor` (el contador no baja, la fila con `tiros`, `menosAlFinal` para los casos de 1, 2, 3, 4 y 5 golpes con 0, 1 o 2 menos) y en el navegador: el Sueco 4 golpes con −1 (PAR → BIRDIE, VAS E → −1), la Mugre 5 golpes con dos menos (BOGEY → PAR → BIRDIE), el Sueco 2 golpes con −1 (queda EAGLE con la nota), el hoyo siguiente arranca en 0 sin etiqueta, y el reset del Ninja con el botón de verdad.
+
+## 🍌 La apuesta abierta, en la lista de DESAFIAR (2026-12-15, pedido de Rorro)
+- **El problema**: con una apuesta abierta con alguien (uno por pareja a la vez), al desafiarlo otra vez solo se podía por el honor, y eso se veía recién al tocar Desafiar. Para apostarle a todos había que ir uno por uno.
+- **Ahora** (`apuestaAbierta`, `etiquetaAbierta`): en MATCH › DESAFIAR, el que ya tiene una apuesta abierta con vos lleva la etiqueta dorada **🍌 APUESTA ABIERTA · N** y a quién le toca ("te toca jugarla", "falta que juegue", "te falta terminarla", "la está jugando"). Su botón Desafiar queda más apagado: se puede, pero va por el honor (la hojita lo sigue explicando).
+- Probado en el navegador con el MATCH de prueba (`?probar=match`): el rival de mentira que te desafió por 3 sale marcado; los otros, no.

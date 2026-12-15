@@ -413,6 +413,10 @@ body.vuela #lie, body.vuela #lp, body.vuela #sonido, body.vuela #clima-chip, bod
 .mt-fila .mini.cam img { display: block; width: 100%; height: 100%; }
 /* los datos del rival (CLÁSICO, equipo, SDGA, bananas): si no entran en una línea, siguen abajo en vez de cortarse */
 .mt-fila .rk-nombre small.mt-datos { white-space: normal; line-height: 1.55; }
+/* 🍌 ya tenés una apuesta abierta con él: se ve en la lista, sin tener que tocar Desafiar */
+.mt-abierta { display: inline-block; padding: 2px 6px 1px; font: 10px/1 var(--font-display); letter-spacing: .06em; color: var(--green-900); background: var(--gold); border: 1.5px solid var(--game-ink); border-radius: 5px; }
+.mt-abierta-txt { font-weight: 700; color: var(--green-700); }
+.mt-btn.abierta { opacity: .7; }
 .mt-clasico { display: inline-block; margin-left: 2px; padding: 2px 5px 1px; font: 10px/1 var(--font-display); letter-spacing: .06em; color: var(--game-ink); background: var(--gold); border-radius: 5px; transform: rotate(-2deg); }
 @media (prefers-reduced-motion: reduce) {
   #cam, #cam *, #cam *::before, .cam-home *, .cam-sello { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -2784,7 +2788,7 @@ body.apuntando #mago-golpes button { pointer-events: none; }
   </div>
   <button class="volver-app entra" id="volver-app" type="button" hidden style="--i: 4"><svg class="gi" viewBox="0 0 32 32" aria-hidden="true"><g><path d="M26 16H7.5M14.5 8.5L7 16l7.5 7.5" stroke-width="3"/></g></svg>Volver a la SDGApp</button>
   <span id="frase"></span>
-  <span class="version" id="version">v 7180611 · 1/12, 09:47 p. m.</span>
+  <span class="version" id="version">v 80e0b2c · 15/12, 10:59 a. m.</span>
 </section>
 
 <section class="mazo" id="elegir" hidden aria-label="Elegí tu nivel de dificultad">
@@ -10317,7 +10321,20 @@ function abiertoTxt(rival) {
   if (d.estado === 'respondiendo') return mio ? `${quien} está jugando el de ${n} que le mandaste.` : `Estás jugando el de ${n} que te mandó ${quien}: terminalo en MATCH.`
   return mio ? `Ya le mandaste uno con ${n}: falta que lo juegue ${quien}.` : `${quien} te desafió con ${n}: jugalo (o rechazalo) en MATCH.`
 }
-const conBananasAbierto = (uid) => !!mtDesafios?.some((d) => d.apuesta > 0 && ['jugando', 'pendiente', 'respondiendo'].includes(d.estado) && (d.retador.uid === uid || d.rival.uid === uid))
+/** El desafío con bananas que tenés abierto con `uid` (uno por pareja a la vez), o null. */
+const apuestaAbierta = (uid) => mtDesafios?.find((d) => d.apuesta > 0 && ['jugando', 'pendiente', 'respondiendo'].includes(d.estado) && (d.retador.uid === uid || d.rival.uid === uid)) ?? null
+const conBananasAbierto = (uid) => !!apuestaAbierta(uid)
+/**
+ * La etiqueta de la lista de DESAFIAR (2026-12-15, pedido de Rorro): con quién ya tenés una apuesta abierta, cuánto y a
+ * quién le toca, ahí en la lista. Antes te enterabas recién al tocar Desafiar, uno por uno.
+ */
+function etiquetaAbierta(uid) {
+  const d = apuestaAbierta(uid)
+  if (!d) return ''
+  const mio = d.retador.uid !== uid
+  const falta = d.estado === 'jugando' ? (mio ? 'te falta terminarla' : 'la está jugando') : d.estado === 'respondiendo' ? (mio ? 'la está jugando' : 'te falta terminarla') : mio ? 'falta que juegue' : 'te toca jugarla'
+  return `<span class="mt-abierta">🍌 APUESTA ABIERTA · ${d.apuesta}</span> <span class="mt-abierta-txt">${falta}</span>`
+}
 /** Lo que te queda de un match con bananas (visto por vos): ganaste → todo menos 1; perdiste → lo que pusiste. */
 const netoBananas = (g, n) => (g > 0 ? n - 1 : g < 0 ? -n : 0)
 const netoTxt = (g, n) => { const x = netoBananas(g, n); return `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x)}${BN}` }
@@ -10761,11 +10778,12 @@ function pintarMatch() {
       const ce = camisetasDe.get(r.uid)
       const clasico = ce && camiseta.equipo && ce !== camiseta.equipo
       const bf = fin ? bandoFinal(r.uid) : null
-      const datosFila = [bf ? `<span class="mt-clasico">${cartaDeFinal(bf)?.emoji ?? ''} ${esc(apodoLimpio(bf))}</span>` : '', clasico ? '<span class="mt-clasico">⚔️ CLÁSICO</span>' : '', ce ? (ce === 'dicky' ? 'Dicky' : 'Equipo&nbsp;5') : '', r.sdga ? '⛳&nbsp;SDGA' : '', hayBananas && bananasDe(r.uid) ? `${BN}${bananasDe(r.uid).saldo}` : ''].filter(Boolean)
+      const abierta = hayBananas ? etiquetaAbierta(r.uid) : ''
+      const datosFila = [abierta, bf ? `<span class="mt-clasico">${cartaDeFinal(bf)?.emoji ?? ''} ${esc(apodoLimpio(bf))}</span>` : '', clasico ? '<span class="mt-clasico">⚔️ CLÁSICO</span>' : '', ce ? (ce === 'dicky' ? 'Dicky' : 'Equipo&nbsp;5') : '', r.sdga ? '⛳&nbsp;SDGA' : '', hayBananas && bananasDe(r.uid) ? `${BN}${bananasDe(r.uid).saldo}` : ''].filter(Boolean)
       return `<li class="rk-fila mt-fila">
         ${ce ? `<span class="mini cam${ce === 'e5' ? ' e5' : ''}" aria-hidden="true"><img src="${EQUIPOS[ce].logo}" alt="" draggable="false"></span>` : `<span class="mini" aria-hidden="true">${esc(r.nombre.charAt(0).toUpperCase())}</span>`}
         <span class="rk-nombre"><b>${esc(r.nombre)}</b>${datosFila.length ? `<small class="mt-datos">${datosFila.join(' · ')}</small>` : ''}</span>
-        <button class="mt-btn${mtPro ? ' pro' : ''}" type="button" data-desafiar="${esc(r.uid)}">${mtPro ? `${gi('pro')}Desafiar` : 'Desafiar'}</button>
+        <button class="mt-btn${mtPro ? ' pro' : ''}${abierta ? ' abierta' : ''}" type="button" data-desafiar="${esc(r.uid)}"${abierta ? ' title="Ya tienen una apuesta abierta: este va por el honor"' : ''}>${mtPro ? `${gi('pro')}Desafiar` : 'Desafiar'}</button>
       </li>`
     }).join('') : `<li class="rk-vacio">${q ? 'Nadie con ese nombre.' : otro ? `Todavía no hay nadie del lado de ${esc(apodoLimpio(otro))}.` : 'Todavía no hay a quién desafiar.'}</li>`
     return
